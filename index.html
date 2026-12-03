@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>ARZ BEAT — прототип анализа ритма</title>
+<style>
+  :root{
+    --bg:#14110f; --card:#1f1a17; --card2:#29221e; --line:#3a302a;
+    --text:#f4ece4; --muted:#a8998c; --accent:#e8a33d; --accent2:#c8642b;
+    --good:#4cc38a; --warn:#e8c33d; --bad:#e5534b; --info:#6aa8ff;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent}
+  header{padding:20px 18px 6px;max-width:760px;margin:0 auto;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .logo{font-weight:800;letter-spacing:.08em;font-size:22px}
+  .logo span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:14px}
+  main{max-width:760px;margin:0 auto;padding:8px 14px 60px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+  h2{font-size:15px;margin:0 0 12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+  label.row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 6px;font-size:14px;color:var(--muted)}
+  .seg{display:flex;flex-wrap:wrap;gap:6px}
+  .seg button{flex:1 1 auto;min-width:0;padding:9px 10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--card2);color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+  .seg button[aria-pressed="true"]{background:var(--accent);color:#1a1209;border-color:var(--accent);font-weight:700}
+  .bpm{display:flex;align-items:center;gap:10px}
+  .bpm output{font-size:28px;font-weight:800;min-width:64px;text-align:center;color:var(--text)}
+  .bpm button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card2);color:var(--text);font-size:20px;cursor:pointer}
+  input[type=range]{flex:1;accent-color:var(--accent)}
+  .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  .hint.warn{color:var(--warn)}
+  .calib{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+  .btn{padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);font:inherit;font-size:14px;cursor:pointer}
+  .btn:disabled{opacity:.5}
+  .big{width:100%;padding:16px;border-radius:14px;border:0;background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#1a1209;font:inherit;font-size:18px;font-weight:800;cursor:pointer;letter-spacing:.02em}
+  .big.stop{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+  .stage{text-align:center}
+  .count{font-size:64px;font-weight:900;height:80px;line-height:80px;color:var(--accent);transition:transform .06s}
+  .count.pulse{transform:scale(1.12)}
+  .steps{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:10px 0 6px}
+  .step{aspect-ratio:1;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:18px;color:var(--muted);transition:background .05s}
+  .step.D{color:var(--accent)} .step.T{color:var(--text)} .step.X{color:var(--accent)}
+  .step.on{background:var(--accent);color:#1a1209;border-color:var(--accent)}
+  .steplabels{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;font-size:11px;color:var(--muted)}
+  .status{min-height:22px;color:var(--muted);font-size:14px;margin:10px 0}
+  .meter{height:6px;background:var(--card2);border-radius:3px;overflow:hidden;margin:8px 0 14px}
+  .meter i{display:block;height:100%;width:0;background:var(--good);transition:width .08s}
+  .score{display:flex;align-items:center;gap:16px}
+  .score .num{font-size:56px;font-weight:900;line-height:1}
+  .score .lbl{color:var(--muted);font-size:14px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-top:14px}
+  .stat{background:var(--card2);border-radius:12px;padding:10px 12px}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:12px;color:var(--muted)}
+  canvas{width:100%;height:190px;display:block;margin-top:14px;background:#17130f;border-radius:12px}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:8px}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  ul.recs{margin:0;padding-left:20px} ul.recs li{margin:6px 0}
+  ul.errs{list-style:none;margin:0;padding:0;font-size:14px}
+  ul.errs li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)}
+  ul.errs li:last-child{border:0}
+  .tag{font-weight:700}
+  .good{color:var(--good)} .warnc{color:var(--warn)} .badc{color:var(--bad)} .infoc{color:var(--info)}
+  details{color:var(--muted);font-size:14px} details summary{cursor:pointer;color:var(--text)}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">ARZ <span>BEAT</span></div>
+  <div class="sub">Прототип: анализ ритма через микрофон</div>
+</header>
+
+<main>
+  <section class="card" id="settings">
+    <h2>Упражнение</h2>
+    <div class="seg" id="patterns"></div>
+
+    <label class="row">Темп, ударов в минуту</label>
+    <div class="bpm">
+      <button id="bpmMinus" aria-label="Медленнее">−</button>
+      <input type="range" id="bpm" min="50" max="180" value="90">
+      <button id="bpmPlus" aria-label="Быстрее">+</button>
+      <output id="bpmOut">90</output>
+    </div>
+
+    <label class="row">Длина записи</label>
+    <div class="seg" id="bars">
+      <button data-v="2">2 такта</button><button data-v="4" aria-pressed="true">4 такта</button><button data-v="8">8 тактов</button>
+    </div>
+
+    <label class="row">Метроном во время игры</label>
+    <div class="seg" id="clickMode">
+      <button data-v="countin" aria-pressed="true">Только счёт «1-2-3-4»</button>
+      <button data-v="all">Всё упражнение (в наушниках)</button>
+    </div>
+    <div class="hint" id="clickHint">После счёта метроном замолкает, и ты держишь темп сам. Так телефон не путает щелчки с ударами.</div>
+
+    <label class="row">Чувствительность <span id="sensOut">средняя</span></label>
+    <input type="range" id="sens" min="3" max="12" step="0.5" value="7" style="width:100%">
+
+    <div class="calib">
+      <div><div>Задержка звука: <b id="latOut">—</b></div><div class="hint" id="latHint" style="margin:2px 0 0">Не откалибровано: точность ниже.</div></div>
+      <button class="btn" id="calibBtn">Калибровать</button>
+    </div>
+  </section>
+
+  <section class="card stage">
+    <div class="count" id="count">♪</div>
+    <div class="steps" id="steps"></div>
+    <div class="steplabels" id="steplabels"></div>
+    <div class="status" id="status">Нажми «Начать», подожди счёт «1-2-3-4» и играй.</div>
+    <div class="meter"><i id="meter"></i></div>
+    <button class="big" id="startBtn">Начать</button>
+  </section>
+
+  <section class="card hidden" id="results">
+    <h2>Результат</h2>
+    <div class="score"><div class="num" id="scoreNum">0</div><div class="lbl" id="scoreLbl"></div></div>
+    <div class="stats" id="stats"></div>
+    <canvas id="timeline"></canvas>
+    <div class="legend">
+      <span><i style="background:var(--good)"></i>точно (до 25 мс)</span>
+      <span><i style="background:var(--warn)"></i>почти (до 60 мс)</span>
+      <span><i style="background:var(--bad)"></i>мимо</span>
+      <span><i style="background:var(--info)"></i>лишний удар</span>
+      <span><i style="border:2px solid var(--bad);width:8px;height:8px"></i>пропуск</span>
+    </div>
+  </section>
+
+  <section class="card hidden" id="recsCard">
+    <h2>Рекомендации</h2>
+    <ul class="recs" id="recs"></ul>
+  </section>
+
+  <section class="card hidden" id="errsCard">
+    <h2>Где ошибки</h2>
+    <ul class="errs" id="errs"></ul>
+  </section>
+
+  <details class="card">
+    <summary>Как это работает</summary>
+    <p>Приложение слушает микрофон и ищет резкие всплески громкости: так звучит удар по мембране. Время каждого удара сравнивается с эталонной сеткой ритма с точностью до нескольких миллисекунд. Так мы видим опоздания, спешку, пропуски и лишние удары, а наклон линии по всем ударам показывает реальный темп.</p>
+    <p>Тип удара (D — «дум», низкий в центр; T — «тек», звонкий по краю) определяется по доле низких частот. Это экспериментальная функция: в полной версии её заменит модель машинного обучения, обученная на записях дарбуки и дхола.</p>
+    <p>Калибровка нужна потому, что у каждого телефона и каждых наушников своя задержка звука (у Bluetooth — до 200–300 мс). Откалибруй один раз с тем же звуком, с которым будешь играть.</p>
+    <p>Советы: играй на дарбуке, барабане или просто по столу; выключи музыку вокруг; положи телефон в 0,5–1 м от инструмента.</p>
+  </details>
+</main>
+
+<script>
+/*ENGINE-START*/
+// ===== Движок анализа: чистые функции без браузерных API (тестируются отдельно) =====
+const PATTERNS = {
+  quarters:{name:'Четверти', steps:['X',null,'X',null,'X',null,'X',null]},
+  maqsum:  {name:'Максум',   steps:['D','T',null,'T','D',null,'T',null]},
+  baladi:  {name:'Балади',   steps:['D','D',null,'T','D',null,'T',null]},
+  saidi:   {name:'Саиди',    steps:['D','T',null,'D','D',null,'T',null]},
+};
+
+function buildExpected(patternKey, bpm, bars){
+  const stepDur = 60/bpm/2, steps = PATTERNS[patternKey].steps, out=[];
+  for(let b=0;b<bars;b++) for(let s=0;s<8;s++){
+    if(steps[s]) out.push({t:(b*8+s)*stepDur, type:steps[s], bar:b, step:s});
+  }
+  return {expected:out, stepDur, duration:bars*8*stepDur};
+}
+
+// Детекция ударов: огибающая энергии (окно 128 сэмплов ≈ 2,7 мс) и рост уровня в дБ
+function detectOnsets(x, sr, sensDb){
+  const hop=128, n=Math.floor(x.length/hop);
+  const E=new Float32Array(n), L=new Float32Array(n);
+  let px=0, py=0;
+  for(let f=0;f<n;f++){
+    let s=0;
+    for(let i=f*hop;i<(f+1)*hop;i++){ const y=x[i]-px+0.995*py; px=x[i]; py=y; s+=y*y; }
+    E[f]=s/hop; L[f]=10*Math.log10(E[f]+1e-12);
+  }
+  const sorted=Array.from(L).sort((a,b)=>a-b);
+  const noise = sorted.length ? sorted[Math.floor(sorted.length*0.2)] : -120;
+  const peakLevel = sorted.length ? sorted[sorted.length-1] : -120;
+  // абсолютный порог: выше шума и не слишком тихо относительно самого громкого удара
+  const minLevel = Math.max(noise + 10, peakLevel - 35);
+  const odf=new Float32Array(n);
+  for(let f=4;f<n;f++){
+    let past=-1e9; for(let k=2;k<=4;k++) past=Math.max(past, L[f-k]); // максимум недавнего прошлого
+    odf[f]=Math.max(0, L[f]-past);
+  }
+  const minGap=Math.round(0.06*sr/hop), onsets=[];
+  let last=-1e9;
+  for(let f=4;f<n-3;f++){
+    if(odf[f]<sensDb) continue;
+    // уровень сразу после атаки
+    let lvl=-1e9; for(let k=0;k<4;k++) lvl=Math.max(lvl,L[f+k]);
+    if(lvl<minLevel) continue;
+    // локальный максимум функции атаки
+    if(odf[f]<odf[f-1] || odf[f]<odf[f+1]) continue;
+    if(f-last<minGap) continue;
+    // уточняем начало: первый кадр подъёма
+    let g=f; while(g>f-3 && odf[g-1]>sensDb*0.5) g--;
+    onsets.push({sample:g*hop, level:lvl, strength:odf[f]});
+    last=f;
+  }
+  return {onsets, env:E, hop, noise};
+}
+
+function fft(re,im){
+  const n=re.length;
+  for(let i=1,j=0;i<n;i++){ let bit=n>>1; for(;j&bit;bit>>=1) j^=bit; j^=bit;
+    if(i<j){ let t=re[i];re[i]=re[j];re[j]=t; t=im[i];im[i]=im[j];im[j]=t; } }
+  for(let len=2;len<=n;len<<=1){
+    const ang=-2*Math.PI/len, wr=Math.cos(ang), wi=Math.sin(ang);
+    for(let i=0;i<n;i+=len){ let cr=1,ci=0;
+      for(let j=0;j<len/2;j++){ const a=i+j,b=a+len/2;
+        const tr=re[b]*cr-im[b]*ci, ti=re[b]*ci+im[b]*cr;
+        re[b]=re[a]-tr; im[b]=im[a]-ti; re[a]+=tr; im[a]+=ti;
+        const nc=cr*wr-ci*wi; ci=cr*wi+ci*wr; cr=nc; } } }
+}
+
+// Доля низких частот (40–250 Гц) в первых ~40 мс удара
+function lowRatio(x, sr, start){
+  const N=2048, re=new Float32Array(N), im=new Float32Array(N);
+  for(let i=0;i<N;i++){ const w=0.5-0.5*Math.cos(2*Math.PI*i/(N-1)); re[i]=(x[start+i]||0)*w; }
+  fft(re,im);
+  const bin=sr/N; let lo=0, tot=0;
+  for(let k=1;k<N/2;k++){ const hz=k*bin; if(hz<40||hz>8000) continue;
+    const p=re[k]*re[k]+im[k]*im[k]; tot+=p; if(hz<=250) lo+=p; }
+  return tot>0 ? lo/tot : 0;
+}
+
+// Разделение на D / T: два кластера по доле низких частот
+function labelStrokes(ratios){
+  if(!ratios.length) return {labels:[], thr:0.35};
+  let a=Math.min(...ratios), b=Math.max(...ratios), thr=0.35;
+  if(b-a>0.15){
+    for(let it=0;it<15;it++){
+      const m=(a+b)/2; let sa=0,na=0,sb=0,nb=0;
+      for(const r of ratios){ if(r<m){sa+=r;na++} else {sb+=r;nb++} }
+      if(na) a=sa/na; if(nb) b=sb/nb;
+    }
+    thr=(a+b)/2;
+  }
+  return {labels:ratios.map(r=>r>=thr?'D':'T'), thr};
+}
+
+function mean(a){ return a.length? a.reduce((s,v)=>s+v,0)/a.length : 0; }
+function sd(a){ if(a.length<2) return 0; const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)*(v-m),0)/(a.length-1)); }
+
+// Сопоставление сыгранных ударов с эталоном и подсчёт метрик
+function analyze(onsets, expected, stepDur, bpm){
+  const tol=Math.min(0.15, stepDur*0.5);
+  const pairs=[];
+  expected.forEach((e,ei)=>onsets.forEach((o,oi)=>{ const d=o.t-e.t; if(Math.abs(d)<=tol) pairs.push({ei,oi,d}); }));
+  pairs.sort((p,q)=>Math.abs(p.d)-Math.abs(q.d));
+  const eUsed=new Map(), oUsed=new Set();
+  for(const p of pairs){ if(eUsed.has(p.ei)||oUsed.has(p.oi)) continue; eUsed.set(p.ei,p); oUsed.add(p.oi); }
+
+  const hits = expected.map((e,ei)=>{
+    const p=eUsed.get(ei);
+    if(!p) return {...e, miss:true};
+    const o=onsets[p.oi], devMs=p.d*1000, a=Math.abs(devMs);
+    const grade = a<=25?'good': a<=60?'ok':'bad';
+    const typeMismatch = (e.type==='D'||e.type==='T') && o.label && o.label!==e.type;
+    return {...e, miss:false, devMs, grade, played:o.t, label:o.label, typeMismatch};
+  });
+  const extras = onsets.filter((o,oi)=>!oUsed.has(oi));
+  const matched = hits.filter(h=>!h.miss);
+  const devs = matched.map(h=>h.devMs);
+
+  // реальный темп: регрессия «время удара» ~ «эталонное время»
+  let realBpm=null;
+  if(matched.length>=4){
+    const xs=matched.map(h=>h.t), ys=matched.map(h=>h.played), mx=mean(xs), my=mean(ys);
+    let num=0,den=0; xs.forEach((x,i)=>{num+=(x-mx)*(ys[i]-my); den+=(x-mx)*(x-mx);});
+    if(den>0){ const slope=num/den; realBpm=bpm/slope; }
+  }
+  // дрейф: первая половина против второй
+  let drift=0;
+  if(matched.length>=6){
+    const h=Math.floor(matched.length/2);
+    drift = mean(devs.slice(h)) - mean(devs.slice(0,h));
+  }
+  let score = mean(hits.map(h=> h.miss?0 : 100*Math.max(0,Math.min(1, 1-(Math.abs(h.devMs)-10)/70))));
+  score = Math.max(0, Math.min(100, score - 3*extras.length));
+  const typeChecked = matched.filter(h=>h.type==='D'||h.type==='T');
+  return {
+    hits, extras, tol,
+    score:Math.round(score),
+    meanDev:mean(devs), spread:sd(devs),
+    realBpm, drift,
+    nGood:matched.filter(h=>h.grade==='good').length,
+    nOk:matched.filter(h=>h.grade==='ok').length,
+    nBad:matched.filter(h=>h.grade==='bad').length,
+    nMiss:hits.filter(h=>h.miss).length,
+    nExtra:extras.length,
+    nType:typeChecked.length,
+    nTypeMismatch:typeChecked.filter(h=>h.typeMismatch).length,
+  };
+}
+
+function stepName(s){ return `${Math.floor(s/2)+1}${s%2?' и':''}`; }
+
+function recommendations(r, bpm){
+  const out=[], n=r.hits.length;
+  if(n && r.nMiss>=2 && r.nMiss/n>0.1) out.push(`Пропущено ${r.nMiss} из ${n} ударов. Если телефон их не услышал, подвинь его ближе или подними чувствительность. Если пропустил ты, снизь темп до ${Math.max(50,bpm-15)}.`);
+  if(r.nExtra>=3) out.push(`Найдено ${r.nExtra} лишних ударов. Это могут быть случайные касания, отзвук инструмента или шум. Попробуй понизить чувствительность или играть чище между ударами.`);
+  if(r.meanDev>18) out.push(`В среднем ты опаздываешь на ${Math.round(r.meanDev)} мс. Слушай счёт «раз» и бей чуть раньше, чем кажется: удар должен совпасть со щелчком, а не идти после него.`);
+  else if(r.meanDev<-18) out.push(`В среднем ты спешишь на ${Math.round(-r.meanDev)} мс. Не торопи удар: дождись доли и расслабь кисть между ударами.`);
+  if(r.spread>25) out.push(`Удары гуляют вокруг доли (разброс ±${Math.round(r.spread)} мс). Сбавь темп до ${Math.max(50,bpm-10)} и сыграй с метрономом в наушниках, пока разброс не станет меньше 25 мс.`);
+  if(r.realBpm && Math.abs(r.realBpm-bpm)>3) out.push(`Твой реальный темп ${Math.round(r.realBpm)} вместо ${bpm}. ${r.realBpm>bpm?'Ты разгоняешься':'Ты замедляешься'}: считай про себя «раз-и-два-и» на протяжении всего упражнения.`);
+  else if(Math.abs(r.drift)>25) out.push(`К концу упражнения ты ${r.drift<0?'начинаешь спешить':'начинаешь отставать'} (на ${Math.round(Math.abs(r.drift))} мс). Держи одинаковую силу и высоту замаха до последнего такта.`);
+  if(r.nType>=4 && r.nTypeMismatch/r.nType>0.3) out.push(`Похоже, звук «дум» и «тек» плохо различается (${r.nTypeMismatch} из ${r.nType}). «Дум» — в центр мембраны с отскоком, «тек» — пальцами по краю. Функция экспериментальная, её точность зависит от инструмента.`);
+  if(!out.length) out.push(r.score>=85 ? `Отлично! Подними темп до ${Math.min(180,bpm+8)} или переходи к следующему ритму.` : `Неплохо. Повтори упражнение ещё 2–3 раза на этом темпе, чтобы закрепить.`);
+  return out;
+}
+/*ENGINE-END*/
+</script>
+
+<script>
+// ===== Интерфейс, звук и запись =====
+const $=id=>document.getElementById(id);
+const state={pattern:'maqsum', bpm:90, bars:4, clickMode:'countin', sens:7, running:false, last:null};
+const store={ get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} } };
+let latency = (()=>{ const v=parseFloat(store.get('arz_latency')); return isNaN(v)?null:v; })();
+
+let ctx=null, stream=null, srcNode=null, recNode=null, chunks=[], workletReady=false;
+
+const WORKLET = `
+class ArzRec extends AudioWorkletProcessor{
+  constructor(){ super(); this.buf=new Float32Array(4096); this.n=0; this.frame=0; this.on=true;
+    this.port.onmessage=e=>{ if(e.data==='stop'){ this.flush(); this.on=false; } }; }
+  flush(){ if(this.n){ this.port.postMessage({frame:this.frame, data:this.buf.slice(0,this.n)}); this.n=0; } }
+  process(inputs){
+    const ch=inputs[0]&&inputs[0][0];
+    if(this.on && ch){
+      for(let i=0;i<ch.length;i++){ if(this.n===0) this.frame=currentFrame+i; this.buf[this.n++]=ch[i];
+        if(this.n===this.buf.length) this.flush(); }
+    }
+    return this.on;
+  }
+}
+registerProcessor('arz-rec', ArzRec);`;
+
+// --- UI настроек ---
+function renderPatterns(){
+  const box=$('patterns'); box.innerHTML='';
+  for(const [k,p] of Object.entries(PATTERNS)){
+    const b=document.createElement('button'); b.textContent=p.name; b.setAttribute('aria-pressed', k===state.pattern);
+    b.onclick=()=>{ if(state.running) return; state.pattern=k; renderPatterns(); renderSteps(); };
+    box.appendChild(b);
+  }
+}
+function renderSteps(){
+  const steps=PATTERNS[state.pattern].steps;
+  $('steps').innerHTML = steps.map((s,i)=>`<div class="step ${s||''}" data-i="${i}">${s==='X'?'●':(s||'·')}</div>`).join('');
+  $('steplabels').innerHTML = steps.map((_,i)=>`<div>${i%2?'и':Math.floor(i/2)+1}</div>`).join('');
+}
+function segGroup(id, key, cast=v=>v, after){
+  $(id).querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    if(state.running) return;
+    state[key]=cast(b.dataset.v);
+    $(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed', x===b));
+    after&&after();
+  });
+}
+function setBpm(v){ state.bpm=Math.max(50,Math.min(180,Math.round(v))); $('bpm').value=state.bpm; $('bpmOut').textContent=state.bpm; }
+$('bpm').oninput=e=>setBpm(+e.target.value);
+$('bpmMinus').onclick=()=>setBpm(state.bpm-2);
+$('bpmPlus').onclick=()=>setBpm(state.bpm+2);
+segGroup('bars','bars',Number);
+segGroup('clickMode','clickMode',String,()=>{
+  const h=$('clickHint');
+  if(state.clickMode==='all'){ h.textContent='Надень наушники! Иначе микрофон услышит щелчки метронома и примет их за удары.'; h.classList.add('warn'); }
+  else { h.textContent='После счёта метроном замолкает, и ты держишь темп сам. Так телефон не путает щелчки с ударами.'; h.classList.remove('warn'); }
+});
+function sensLabel(v){ return v<=5?'высокая':v<=8.5?'средняя':'низкая'; }
+$('sens').oninput=e=>{ state.sens=+e.target.value; $('sensOut').textContent=sensLabel(state.sens); if(state.last && !state.running) runAnalysis(state.last); };
+function renderLatency(){
+  $('latOut').textContent = latency==null ? '—' : `${Math.round(latency*1000)} мс`;
+  $('latHint').textContent = latency==null ? 'Не откалибровано: точность ниже.' : 'Откалибровано. Перекалибруй, если сменишь наушники.';
+}
+
+// --- Аудио ---
+async function ensureAudio(){
+  if(!ctx){ ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'}); }
+  await ctx.resume();
+  if(!stream){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) throw new Error('Браузер не даёт доступ к микрофону. Открой страницу по https в Chrome или Safari.');
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    srcNode=ctx.createMediaStreamSource(stream);
+  }
+  if(!workletReady){
+    const url=URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'}));
+    await ctx.audioWorklet.addModule(url); workletReady=true;
+  }
+}
+function click(t, accent){
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.frequency.value=accent?1600:1000; o.type='sine';
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(accent?0.9:0.6,t+0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.05);
+  o.connect(g).connect(ctx.destination); o.start(t); o.stop(t+0.06);
+}
+function startCapture(){
+  chunks=[];
+  recNode=new AudioWorkletNode(ctx,'arz-rec');
+  const mute=ctx.createGain(); mute.gain.value=0;
+  srcNode.connect(recNode); recNode.connect(mute).connect(ctx.destination);
+  recNode.port.onmessage=e=>{
+    chunks.push(e.data);
+    let pk=0; const d=e.data.data; for(let i=0;i<d.length;i++){ const a=Math.abs(d[i]); if(a>pk) pk=a; }
+    $('meter').style.width=Math.min(100, Math.sqrt(pk)*140)+'%';
+    $('meter').style.background = pk>0.95?'var(--bad)':'var(--good)';
+  };
+}
+function stopCapture(){
+  return new Promise(res=>{
+    recNode.port.postMessage('stop');
+    setTimeout(()=>{ try{srcNode.disconnect(recNode); recNode.disconnect();}catch(e){}
+      $('meter').style.width='0';
+      if(!chunks.length) return res(null);
+      const f0=chunks[0].frame, last=chunks[chunks.length-1], len=last.frame+last.data.length-f0;
+      const x=new Float32Array(len); for(const c of chunks) x.set(c.data, c.frame-f0);
+      res({x, f0, sr:ctx.sampleRate});
+    }, 150);
+  });
+}
+const outLat=()=> (ctx.outputLatency||0);
+
+// --- Визуальный метроном ---
+let raf=0;
+function animate(t0, stepDur, countIn, endT){
+  let lastStep=-1;
+  const frame=()=>{
+    const ct=ctx.currentTime-outLat();
+    const stepsEls=$('steps').children;
+    if(ct<t0){
+      const beat=Math.floor((ct-(t0-countIn*stepDur*2))/(stepDur*2));
+      if(beat>=0 && beat!==lastStep){ lastStep=beat; $('count').textContent=beat+1; pulse(); }
+    } else if(ct<endT){
+      const k=Math.floor((ct-t0)/stepDur), s=k%8, bar=Math.floor(k/8);
+      if(k!==lastStep){ lastStep=k;
+        for(const el of stepsEls) el.classList.toggle('on', +el.dataset.i===s);
+        $('count').textContent = s%2 ? 'и' : (s/2+1);
+        if(s===0) pulse();
+        $('status').textContent=`Играй! Такт ${bar+1} из ${state.bars}`;
+      }
+    }
+    if(ct<endT) raf=requestAnimationFrame(frame);
+    else for(const el of stepsEls) el.classList.remove('on');
+  };
+  raf=requestAnimationFrame(frame);
+}
+function pulse(){ const c=$('count'); c.classList.add('pulse'); setTimeout(()=>c.classList.remove('pulse'),80); }
+
+// --- Основное упражнение ---
+async function start(){
+  if(state.running) return;
+  try{ await ensureAudio(); }catch(e){ $('status').textContent='Нет доступа к микрофону: '+(e.message||e.name); return; }
+  state.running=true; lockUI(true);
+  $('startBtn').textContent='Остановить'; $('startBtn').classList.add('stop');
+  const {expected, stepDur, duration} = buildExpected(state.pattern, state.bpm, state.bars);
+  const beat=stepDur*2;
+  startCapture();
+  const t0=ctx.currentTime+0.5+4*beat;
+  for(let i=0;i<4;i++) click(t0-(4-i)*beat, i===0);
+  if(state.clickMode==='all') for(let i=0;i<state.bars*4;i++) click(t0+i*beat, i%4===0);
+  $('status').textContent='Слушай счёт…';
+  animate(t0, stepDur, 4, t0+duration);
+  const endAt=(t0+duration+0.35-ctx.currentTime)*1000;
+  state.timer=setTimeout(async()=>{
+    const rec=await stopCapture();
+    finish();
+    if(!rec){ $('status').textContent='Запись пустая. Проверь микрофон.'; return; }
+    state.last={rec, t0, expected, stepDur, duration, bpm:state.bpm, pattern:state.pattern};
+    runAnalysis(state.last);
+    $('status').textContent='Готово! Результат ниже.';
+    $('results').scrollIntoView({behavior:'smooth'});
+  }, endAt);
+}
+async function abort(){
+  clearTimeout(state.timer); cancelAnimationFrame(raf);
+  if(recNode) await stopCapture();
+  finish(); $('status').textContent='Остановлено.'; $('count').textContent='♪';
+}
+function finish(){
+  state.running=false; lockUI(false);
+  $('startBtn').textContent='Ещё раз'; $('startBtn').classList.remove('stop');
+  for(const el of $('steps').children) el.classList.remove('on');
+}
+function lockUI(on){ $('calibBtn').disabled=on; document.querySelectorAll('#settings .seg button, #settings .bpm button, #bpm').forEach(b=>b.disabled=on); }
+$('startBtn').onclick=()=> state.running ? abort() : start();
+
+function toRelOnsets(rec, t0, sens){
+  const {x,f0,sr}=rec, det=detectOnsets(x, sr, sens), lat=latency ?? outLat();
+  const ratios=det.onsets.map(o=>lowRatio(x,sr,o.sample));
+  const {labels}=labelStrokes(ratios);
+  const onsets=det.onsets.map((o,i)=>({t:(f0+o.sample)/sr - lat - t0, label:labels[i], ratio:ratios[i], level:o.level}));
+  return {onsets, det, lat};
+}
+
+function runAnalysis(L){
+  const {onsets, det, lat}=toRelOnsets(L.rec, L.t0, state.sens);
+  const tol=Math.min(0.15, L.stepDur*0.5);
+  const inRange=onsets.filter(o=>o.t>=-tol && o.t<=L.duration-L.stepDur+tol);
+  const r=analyze(inRange, L.expected, L.stepDur, L.bpm);
+  renderResults(r, L, det, lat);
+}
+
+function renderResults(r, L, det, lat){
+  ['results','recsCard','errsCard'].forEach(id=>$(id).classList.remove('hidden'));
+  const sc=$('scoreNum'); sc.textContent=r.score;
+  sc.className='num '+(r.score>=85?'good':r.score>=60?'warnc':'badc');
+  $('scoreLbl').innerHTML=`${PATTERNS[L.pattern].name}, ${L.bpm} уд/мин<br>${r.score>=85?'Отличная игра':r.score>=60?'Хорошо, есть что подтянуть':'Нужно потренироваться'}`;
+  const sign=v=>(v>0?'+':'')+Math.round(v);
+  const stats=[
+    [`${r.nGood+r.nOk+r.nBad} / ${r.hits.length}`,'попаданий в долю'],
+    [`${sign(r.meanDev)} мс`, r.meanDev>0?'в среднем опаздываешь':r.meanDev<0?'в среднем спешишь':'среднее отклонение'],
+    [`±${Math.round(r.spread)} мс`,'разброс (стабильность)'],
+    [r.realBpm?Math.round(r.realBpm):'—','реальный темп'],
+    [r.nMiss,'пропущено'],
+    [r.nExtra,'лишних ударов'],
+  ];
+  if(r.nType) stats.push([`${r.nType-r.nTypeMismatch} / ${r.nType}`,'D/T совпало (экспер.)']);
+  $('stats').innerHTML=stats.map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  $('recs').innerHTML=recommendations(r, L.bpm).map(t=>`<li>${t}</li>`).join('');
+  const errs=r.hits.filter(h=>h.miss||h.grade!=='good')
+    .sort((a,b)=>(b.miss?999:Math.abs(b.devMs))-(a.miss?999:Math.abs(a.devMs))).slice(0,10);
+  $('errs').innerHTML = errs.length ? errs.map(h=>{
+    const where=`Такт ${h.bar+1} · ${stepName(h.step)}${h.type!=='X'?' · '+h.type:''}`;
+    const what=h.miss?'<span class="tag badc">пропуск</span>'
+      : `<span class="tag ${h.grade==='ok'?'warnc':'badc'}">${h.devMs>0?'опоздание':'спешка'} ${Math.round(Math.abs(h.devMs))} мс</span>`;
+    return `<li><span>${where}</span>${what}</li>`;
+  }).join('') : '<li><span class="good">Все удары в пределах 25 мс 👏</span></li>';
+  drawTimeline(r, L, det, lat);
+}
+
+function drawTimeline(r, L, det, lat){
+  const cv=$('timeline'), dpr=window.devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  cv.width=W*dpr; cv.height=H*dpr; const g=cv.getContext('2d'); g.scale(dpr,dpr);
+  const pad=0.15, tMin=-pad, tMax=L.duration+pad, X=t=>(t-tMin)/(tMax-tMin)*W;
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  // огибающая звука
+  const {env,hop}=det, sr=L.rec.sr; let mx=0; for(const v of env) mx=Math.max(mx,Math.sqrt(v));
+  g.fillStyle='rgba(232,163,61,.18)'; g.beginPath(); g.moveTo(0,H);
+  for(let f=0;f<env.length;f+=2){ const t=(L.rec.f0+f*hop)/sr-lat-L.t0; if(t<tMin||t>tMax) continue;
+    g.lineTo(X(t), H-(Math.sqrt(env[f])/(mx||1))*(H-70)); }
+  g.lineTo(W,H); g.fill();
+  // сетка
+  const nSteps=L.duration/L.stepDur;
+  for(let k=0;k<=nSteps;k++){ const x=X(k*L.stepDur);
+    g.strokeStyle = k%8===0?'#5a4a3e': k%2===0?'#3a302a':'#2a231f'; g.lineWidth=k%8===0?2:1;
+    g.beginPath(); g.moveTo(x,24); g.lineTo(x,H); g.stroke(); }
+  // эталон
+  const col={good:css('--good'),ok:css('--warn'),bad:css('--bad')};
+  g.font='bold 11px sans-serif'; g.textAlign='center';
+  for(const h of r.hits){ const x=X(h.t);
+    g.fillStyle=h.miss?'transparent':'#f4ece4'; g.strokeStyle=h.miss?col.bad:'#f4ece4'; g.lineWidth=2;
+    const rad=h.type==='T'?4:6; g.beginPath(); g.arc(x,14,rad,0,7); h.miss?g.stroke():g.fill();
+    if(!h.miss){ const px=X(h.played);
+      g.strokeStyle=col[h.grade]; g.lineWidth=3; g.beginPath(); g.moveTo(px,30); g.lineTo(px,H-6); g.stroke();
+      g.lineWidth=1; g.setLineDash([3,3]); g.beginPath(); g.moveTo(x,20); g.lineTo(px,30); g.stroke(); g.setLineDash([]);
+      if(h.label && h.type!=='X'){ g.fillStyle=h.typeMismatch?col.bad:'#a8998c'; g.fillText(h.label,px,44); }
+    }
+  }
+  g.strokeStyle=css('--info'); g.lineWidth=2;
+  for(const o of r.extras){ const x=X(o.t); g.beginPath(); g.moveTo(x,50); g.lineTo(x,H-6); g.stroke(); }
+}
+
+// --- Калибровка ---
+$('calibBtn').onclick=async()=>{
+  try{ await ensureAudio(); }catch(e){ $('status').textContent='Нет доступа к микрофону: '+(e.message||e.name); return; }
+  state.running=true; lockUI(true); $('startBtn').disabled=true;
+  const beat=60/100, n=12; startCapture();
+  const tStart=ctx.currentTime+0.6, times=[];
+  for(let i=0;i<n;i++){ times.push(tStart+i*beat); click(tStart+i*beat, i%4===0); }
+  $('status').textContent='Калибровка: стучи точно в каждый щелчок (12 раз).';
+  let i0=-1; const tick=()=>{ const k=Math.floor((ctx.currentTime-outLat()-tStart)/beat);
+    if(k!==i0 && k>=0 && k<n){ i0=k; $('count').textContent=k+1; pulse(); }
+    if(k<n) requestAnimationFrame(tick); }; tick();
+  setTimeout(async()=>{
+    const rec=await stopCapture();
+    state.running=false; lockUI(false); $('startBtn').disabled=false; $('count').textContent='♪';
+    if(!rec){ $('status').textContent='Калибровка не удалась: нет записи.'; return; }
+    const det=detectOnsets(rec.x, rec.sr, state.sens);
+    const ot=det.onsets.map(o=>(rec.f0+o.sample)/rec.sr);
+    const devs=[];
+    times.slice(4).forEach(t=>{ let best=null; for(const o of ot){ const d=o-t; if(d>-0.1&&d<0.4&&(best==null||Math.abs(d)<Math.abs(best))) best=d; } if(best!=null) devs.push(best); });
+    if(devs.length<5){ $('status').textContent=`Калибровка не удалась: услышал только ${devs.length} удара. Стучи громче и ближе к телефону.`; return; }
+    devs.sort((a,b)=>a-b); latency=Math.max(0, devs[Math.floor(devs.length/2)]);
+    store.set('arz_latency', String(latency)); renderLatency();
+    $('status').textContent=`Готово: задержка ${Math.round(latency*1000)} мс. Можно играть.`;
+  }, (tStart+n*beat+0.4-ctx.currentTime)*1000);
+};
+
+renderPatterns(); renderSteps(); setBpm(90); renderLatency();
+</script>
+</body>
+</html>
